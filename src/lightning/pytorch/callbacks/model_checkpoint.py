@@ -189,6 +189,7 @@ class ModelCheckpoint(Checkpoint):
         - ``CHECKPOINT_NAME_LAST = "last"``
         - ``FILE_EXTENSION = ".ckpt"``
         - ``STARTING_VERSION = 1``
+        - ``REPLACE_ON_EQUAL = False``
 
         For example, you can change the default last checkpoint name by doing
         ``checkpoint_callback.CHECKPOINT_NAME_LAST = "{epoch}-last"``
@@ -259,6 +260,7 @@ class ModelCheckpoint(Checkpoint):
     CHECKPOINT_NAME_LAST = "last"
     FILE_EXTENSION = ".ckpt"
     STARTING_VERSION = 1
+    REPLACE_ON_EQUAL = False
 
     def __init__(
         self,
@@ -743,7 +745,10 @@ class ModelCheckpoint(Checkpoint):
         if less_than_k_models:
             return True
 
-        monitor_op = {"min": torch.lt, "max": torch.gt}[self.mode]
+        if self.REPLACE_ON_EQUAL:
+            monitor_op = {"min": torch.le, "max": torch.ge}[self.mode]
+        else:
+            monitor_op = {"min": torch.lt, "max": torch.gt}[self.mode]
         should_update_best_and_save = monitor_op(current, self.best_k_models[self.kth_best_model_path])
 
         # If using multiple devices, make sure all processes are unanimous on the decision.

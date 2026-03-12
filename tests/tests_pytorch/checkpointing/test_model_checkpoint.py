@@ -1761,6 +1761,48 @@ def test_model_checkpoint_mode_options():
         ModelCheckpoint(mode="unknown_option")
 
 
+@pytest.mark.parametrize("replace_on_equal", [False, True])
+def test_model_checkpoint_replace_on_equal_with_equal_metrics(tmp_path, replace_on_equal):
+    """Test that REPLACE_ON_EQUAL class attribute controls behavior when monitored metric equals current best."""
+
+    class ConstantMetricModel(BoringModel):
+        """Model that logs the same val_loss every epoch."""
+
+        def on_validation_epoch_end(self):
+            if not self.trainer.sanity_checking:
+                self.log("val_loss", torch.tensor(0.5))
+
+    model = ConstantMetricModel()
+    checkpoint_callback = ModelCheckpoint(
+        dirpath=tmp_path,
+        monitor="val_loss",
+        mode="min",
+        save_top_k=1,
+        filename="epoch={epoch}-val_loss={val_loss:.2f}",
+    )
+    checkpoint_callback.REPLACE_ON_EQUAL = replace_on_equal
+    trainer = Trainer(
+        default_root_dir=tmp_path,
+        callbacks=[checkpoint_callback],
+        max_epochs=3,
+        limit_train_batches=2,
+        limit_val_batches=2,
+        logger=False,
+        enable_progress_bar=False,
+    )
+    trainer.fit(model)
+
+    ckpt_files = list(tmp_path.glob("*.ckpt"))
+    assert len(ckpt_files) == 1
+
+    if replace_on_equal:
+        # Last epoch (epoch 2) should be kept with REPLACE_ON_EQUAL=True
+        assert "epoch=2" in ckpt_files[0].name
+    else:
+        # First epoch (epoch 0) should be kept with default REPLACE_ON_EQUAL=False
+        assert "epoch=0" in ckpt_files[0].name
+
+
 def test_check_val_every_n_epochs_top_k_integration(tmp_path):
     model = BoringModel()
     mc = ModelCheckpoint(dirpath=tmp_path, monitor="epoch", save_top_k=-1, filename="{epoch}")

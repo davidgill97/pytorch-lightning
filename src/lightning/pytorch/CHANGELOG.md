@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
--
+- Added `REPLACE_ON_EQUAL` class attribute to `ModelCheckpoint` (default: `False`). When `True`, replaces the checkpoint when the monitored metric equals the current best (useful for small validation sets where metric ties are frequent)
 
 
 ### Removed
